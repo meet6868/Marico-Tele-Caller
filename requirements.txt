@@ -1,0 +1,12 @@
+# Core (text mode, tests, bake-off)
+pandas>=2.2
+openpyxl>=3.1
+pyyaml>=6
+openai>=1.50
+python-dotenv>=1.0
+pytest>=8
+# Voice demo (design 4): pin to the exact version installed
+pipecat-ai[sarvam,webrtc]>=1.14
+fastapi
+uvicorn
+sarvamai

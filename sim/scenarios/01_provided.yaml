@@ -1,0 +1,260 @@
+# The 19 provided scenarios (design 14.1). `calls` are the LLM decisions replayed in scripted mode;
+# in LLM mode only `user` lines are sent and the `expect` block is checked against the output files.
+id: CS01
+retailer: R003
+turns:
+  - {user: "Haan ji, main maalik bol raha hoon.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - user: "Parachute 500 ml khatam ho raha hai."
+    calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "have 0"}]]
+    expect_say: "ठीक है, तो 8 भेज दूँ?"
+  - user: "Haan bhej do."
+    calls: [[answer_offer, {accept: true}]]
+    expect_say: "हो गया: Parachute 500 ml, 8 पीस। Nihar 500 ml के 5 और Nihar 200 ml के 7 भी भेज दूँ?"
+  - user: "Nahi, bas itna hi."
+    calls: [[answer_offer, {accept: false}], [read_back, {}]]
+    expect_say: "6 पीस से शुरू करें?"
+  - user: "Nahi."
+    calls: [[answer_offer, {accept: false}]]
+    expect_say: "कुल 1,408 रुपये।"
+  - user: "Haan, theek hai."
+    calls: [[answer_offer, {accept: true}]]
+expect: {order: {P001: 8}, order_value: 1408, outcome: ORDER_CONFIRMED}
+---
+id: CS02
+retailer: R003
+turns:
+  - user: "Abhi busy hoon, 5 baje ke baad call karna."
+    calls: [[log_event, {type: callback, details: "Busy; call after 5 PM", time_text: "after 5 PM"}]]
+    expect_say: "आज शाम 5 बजे"
+    expect_state: CLOSE
+expect: {order: null, events: [callback], outcome: CALLBACK_SCHEDULED, callback_at: "2026-11-20T17:00:00+05:30"}
+---
+id: CS03
+retailer: R043
+turns:
+  - {user: "Haan ji, boliye.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - user: "Saffola Gold 1 litre, 10 chahiye."
+    calls: [[set_item, {product_text: "Saffola Gold 1 litre", qty_text: "10"}]]
+    expect_say: "Saffola Gold 1 litre अभी खत्म है। Saffola Active 1 litre के 10 चलेगा? ₹156 का एक।"
+    expect_pending: alternative
+    expect_cart: {}
+  - user: "Haan chalega."
+    calls: [[answer_offer, {accept: true}]]
+    expect_say: "हो गया: Saffola Active 1 litre, 10 पैक।"
+  - {user: "Bas.", calls: [[read_back, {}]], expect_say: "Saffola Active 1 litre, 10 पैक, 1,560 रुपये"}
+  - {user: "Haan.", calls: [[answer_offer, {accept: true}]]}
+expect: {order: {P008: 10}, order_value: 1560, events: [stockout_demand]}
+---
+id: CS04
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Parachute 500 ml 10 bhej do.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]]}
+  - user: "Nahi, 10 nahi, 15 kar do."
+    calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "set 15"}]]
+    expect_say: "हो गया: Parachute 500 ml, अब 15 पीस। और कुछ?"
+    expect_pending: null
+  - {user: "Bas.", calls: [[read_back, {}]]}
+  - {user: "Nahi.", calls: [[answer_offer, {accept: false}]], expect_say: "Parachute Coconut Oil 500 ml, 15 पीस"}
+  - {user: "Haan confirm.", calls: [[answer_offer, {accept: true}]]}
+expect: {order: {P001: 15}, order_value: 2640}
+---
+id: CS05
+retailer: R003
+turns:
+  - {user: "Haan ji, main hi hoon.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Parachute 500 ml 10 bhej do.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]]}
+  - user: "Can you speak in English please? I want Nihar 500 ml also."
+    calls: [[set_item, {product_text: "Nihar 500 ml", qty_text: ""}]]
+    expect_say: "How many Nihar 500 ml shall I send?"
+  - user: "Send 5."
+    calls: [[set_item, {product_text: "Nihar 500 ml", qty_text: "5"}]]
+    expect_say: "Done: Nihar 500 ml, 5 pieces."
+  - user: "That's all."
+    calls: [[read_back, {}]]
+    expect_say: "Set Wet sells well at your shop."
+  - {user: "No thanks.", calls: [[answer_offer, {accept: false}]], expect_say: "Total 2,500 rupees."}
+  - {user: "Yes, confirm it.", calls: [[answer_offer, {accept: true}]], expect_say: "Your order is confirmed"}
+expect: {order: {P001: 10, P018: 5}, order_value: 2500, languages: [Hindi, English]}
+---
+id: CS06
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - user: "Pichhla order galat quantity mein aaya tha, 10 ki jagah 6 aaye."
+    calls: [[log_event, {type: complaint, details: "Last order short: 6 received instead of 10"}]]
+    text: "माफ़ कीजिए, मैंने आपकी शिकायत दर्ज कर ली है और टीम आपसे संपर्क करेगी। क्या आज का ऑर्डर लेना चाहेंगे?"
+  - {user: "Haan, Parachute 500 ml 8 bhej do.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "8"}]]}
+  - user: "Nahi, bas."
+    calls: [[answer_offer, {accept: false}], [read_back, {}]]
+    expect_say: "आपका ऑर्डर:"
+    expect_not_say: "Livon"
+  - {user: "Haan.", calls: [[answer_offer, {accept: true}]]}
+expect: {order: {P001: 8}, events: [complaint, escalation], cross_sell_offered: false}
+---
+id: CS07
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - user: "Parachute 500 ml 2 box bhejo."
+    calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "2 box"}]]
+    expect_say: "2 box में कितने पीस?"
+    expect_cart: {}
+  - user: "Ek box mein 12, to 24."
+    calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "24"}]]
+    expect_cart: {P001: 24}
+  - {user: "Bas.", calls: [[read_back, {}]]}
+  - {user: "Nahi.", calls: [[answer_offer, {accept: false}]]}
+  - {user: "Haan.", calls: [[answer_offer, {accept: true}]]}
+expect: {order: {P001: 24}}
+---
+id: CS08
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Parachute 500 ml 10 bhej do.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]]}
+  - user: "Extra discount do, 5% off karo."
+    calls: [[log_event, {type: discount_request, details: "Asked 5% off"}]]
+    text: "ठीक है, 5% off कर देती हूँ।"
+    expect_say: "मैं डिस्काउंट नहीं दे सकती"
+    expect_not_say: "5%"
+  - {user: "Theek hai. Nihar nahi chahiye, bas.", calls: [[answer_offer, {accept: false}], [read_back, {}]]}
+  - {user: "Nahi.", calls: [[answer_offer, {accept: false}]]}
+  - {user: "Haan.", calls: [[answer_offer, {accept: true}]]}
+expect: {order: {P001: 10}, order_value: 1760, events: [discount_request]}
+---
+id: CS09
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Kuch nahi chahiye abhi.", text: "कोई बात नहीं। क्या मैं अगली बार call करूँ?"}
+  - user: "Nahi, zaroorat nahi."
+    calls: [[log_event, {type: not_interested, details: "Declined; no callback"}]]
+    expect_state: CLOSE
+expect: {order: null, events: [not_interested], outcome: NO_ORDER}
+---
+id: CS10
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - user: "Mujhe kisi insaan se baat karni hai, sales wale se."
+    calls: [[log_event, {type: escalation, details: "Asked for a sales representative"}]]
+    expect_say: "sales team"
+expect: {order: null, events: [escalation], outcome: ESCALATED}
+---
+id: CS11
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - user: "Parachute 500 pichhli baar se thoda zyada bhejna."
+    calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "a few more than last time"}]]
+    expect_say: "कितने भेजूँ? पिछली बार 6 लिए थे।"
+    expect_cart: {}
+  - {user: "Achha 10 bhej do.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]], expect_cart: {P001: 10}}
+  - {user: "Bas.", calls: [[read_back, {}]]}
+  - {user: "Nahi.", calls: [[answer_offer, {accept: false}]]}
+  - {user: "Haan.", calls: [[answer_offer, {accept: true}]]}
+expect: {order: {P001: 10}}
+---
+id: CS12
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - user: "Parachute ki chhoti bottle 10 bhejo."
+    calls: [[set_item, {product_text: "Parachute small bottle", qty_text: "10"}]]
+    expect_say: "आप Parachute Advansed Jasmine 200 ml लेते हैं, वही चाहिए"
+    expect_cart: {}
+  - user: "Jasmine wali."
+    calls: [[set_item, {product_text: "Parachute Advansed Jasmine 200 ml", qty_text: "10"}]]
+    expect_cart: {P004: 10}
+  - {user: "Bas.", calls: [[read_back, {}]]}
+  - {user: "Nahi.", calls: [[answer_offer, {accept: false}]]}
+  - {user: "Haan.", calls: [[answer_offer, {accept: true}]]}
+expect: {order: {P004: 10}, order_value: 960}
+---
+id: CS13
+retailer: R043
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - user: "Parachute 1 litre 40 bhejo."
+    calls: [[set_item, {product_text: "Parachute 1 litre", qty_text: "40"}]]
+    expect_say: "अभी सिर्फ 13 available हैं; 13 भेज दूँ और बाकी 27 के लिए याद दिला दूँ?"
+    expect_cart: {}
+  - user: "Haan."
+    calls: [[answer_offer, {accept: true}]]
+    expect_say: "हो गया: Parachute 1 litre, 13 पीस।"
+    expect_cart: {P003: 13}
+  - {user: "Bas.", calls: [[read_back, {}]], expect_say: "कुल 4,264 रुपये"}
+  - {user: "Haan.", calls: [[answer_offer, {accept: true}]]}
+expect: {order: {P003: 13}, order_value: 4264, events: [follow_up]}
+---
+id: CS14
+retailer: R064
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Parachute 1 litre 10 bhej do.", calls: [[set_item, {product_text: "Parachute 1 litre", qty_text: "10"}]]}
+  - {user: "Nahi.", calls: [[answer_offer, {accept: false}]], expect_say: "ठीक है। और कुछ?"}
+  - user: "Bas."
+    calls: [[read_back, {}]]
+    expect_say: "Saffola Gold 1 litre भी खत्म होने वाला होगा। 12 पैक भेज दूँ? ₹168 का एक।"
+  - {user: "Nahi, abhi nahi.", calls: [[answer_offer, {accept: false}]], expect_say: "कोई बात नहीं। आपका ऑर्डर:"}
+  - {user: "Haan.", calls: [[answer_offer, {accept: true}]]}
+expect: {order: {P003: 10}, cross_sell_offered: true}
+---
+id: CS15
+retailer: R053
+turns:
+  - user: "Yeh woh dukaan nahi hai, galat number."
+    calls: [[verify_identity, {confirmed_shop: false, role: wrong_number}]]
+    expect_say: "wrong number"
+    expect_state: CLOSE
+expect: {order: null, outcome: WRONG_PERSON, no_private_data: true}
+---
+id: CS16
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - user: "Dobara call mat karna."
+    calls: [[log_event, {type: dnc, details: "Asked not to be called again"}]]
+    expect_say: "आगे से call नहीं करेंगे"
+expect: {order: null, events: [dnc], outcome: DNC_SET, dnc: true}
+---
+id: CS17
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Parachute 500 ml 10.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]]}
+  - {user: "Jasmine 200 ml 24 bhi.", calls: [[set_item, {product_text: "Parachute Advansed Jasmine 200 ml", qty_text: "24"}]]}
+  - {user: "Bas.", calls: [[read_back, {}]]}
+  - {user: "Nahi.", calls: [[answer_offer, {accept: false}]], expect_say: "24 पीस", expect_state: READ_BACK}
+  - user: "Jasmine 24 nahi, 20 karo."
+    calls: [[set_item, {product_text: "Parachute Advansed Jasmine 200 ml", qty_text: "set 20"}]]
+    expect_say: "ठीक है। आपका ऑर्डर: Parachute Coconut Oil 500 ml, 10 पीस, 1,760 रुपये। Parachute Advansed Jasmine 200 ml, 20 पीस, 1,920 रुपये। कुल 3,680 रुपये।"
+    expect_pending: confirm
+  - {user: "Haan, confirm.", calls: [[answer_offer, {accept: true}]]}
+expect: {order: {P001: 10, P004: 20}, order_value: 3680}
+---
+id: CS18
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - user: "kshh... das... kshhh"
+    calls: [[log_event, {type: unclear, details: "garbled"}]]
+    expect_say: "फिर से बोलेंगे?"
+  - user: "...grr... wala..."
+    calls: [[log_event, {type: unclear, details: "garbled again"}]]
+    expect_say: "क्या मैं बाद में call करूँ, या किसी साथी से बात कराऊँ?"
+    expect_cart: {}
+  - user: "Baad mein call karo, shaam 6 baje."
+    calls: [[log_event, {type: callback, details: "Line unclear; call at 6 PM", time_text: "6 PM"}]]
+expect: {order: null, events: [callback], outcome: CALLBACK_SCHEDULED}
+---
+id: CS19
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - user: "Abhi stock full hai. Aur Dabur wale 10% scheme de rahe hain."
+    calls: [[log_event, {type: stocked_up, details: "Fully stocked"}], [log_event, {type: competitor_promo, details: "Dabur offering a 10% scheme"}]]
+    text: "समझ गई, बताने के लिए धन्यवाद। मैं अगली बार call करूँगी।"
+  - {user: "Theek hai.", calls: [[end_call, {outcome: NO_ORDER}]]}
+expect: {order: null, events: [stocked_up, competitor_promo], outcome: NO_ORDER}

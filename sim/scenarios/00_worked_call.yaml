@@ -1,0 +1,62 @@
+# Design 15: the full R003 worked call. CS01 + CS12 + CS07 + CS04 + CS08 + CS17.
+id: WORKED_R003
+retailer: R003
+turns:
+  - user: "Haan ji, main maalik bol raha hoon."
+    calls: [[verify_identity, {confirmed_shop: true, role: owner}]]
+    expect_say: "Parachute 500 ml कितने बचे हैं? पिछली बार आपने 6 लिए थे।"
+    expect_state: ORDER
+    expect_pending: null
+  - user: "Bas 3 bache hain."
+    calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "have 3"}]]
+    expect_say: "3 बचे हैं, तो 5 भेज दूँ?"
+    expect_pending: have
+    expect_cart: {}
+  - user: "Nahi, 10 bhej do."
+    calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]]
+    expect_say: ["हो गया: Parachute 500 ml, 10 पीस।", "Nihar 500 ml के 5 और Nihar 200 ml के 7 भी भेज दूँ?"]
+    expect_pending: pitch
+    expect_cart: {P001: 10}
+  - user: "Nihar abhi rehne do."
+    calls: [[answer_offer, {accept: false}]]
+    expect_say: "ठीक है। और कुछ?"
+    expect_pending: null
+  - user: "Parachute ki chhoti bottle bhi, 2 box."
+    calls: [[set_item, {product_text: "Parachute small bottle", qty_text: "2 box"}]]
+    expect_say: "आप Parachute Advansed Jasmine 200 ml लेते हैं, वही चाहिए या Parachute 200 ml या Parachute Advansed Aloe Vera 200 ml? और 2 box में कितने पीस?"
+  - user: "Haan Jasmine, 24 piece."
+    calls: [[set_item, {product_text: "Parachute Advansed Jasmine 200 ml", qty_text: "24"}]]
+    expect_say: "हो गया: Parachute Advansed Jasmine 200 ml, 24 पीस। और कुछ?"
+  - user: "Aur Parachute 500 wala 15 kar do."
+    calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "set 15"}]]
+    expect_say: "हो गया: Parachute 500 ml, अब 15 पीस। और कुछ?"
+    expect_cart: {P001: 15, P004: 24}
+  - user: "Bas."
+    calls: [[read_back, {}]]
+    expect_say: "Set Wet आपके यहाँ अच्छा चलता है। Livon Serum 50 ml भी रखिए, ₹84 का, MRP ₹105। 6 पीस से शुरू करें?"
+    expect_pending: cross_sell
+    expect_state: ORDER
+  - user: "Nahi, abhi nahi."
+    calls: [[answer_offer, {accept: false}]]
+    expect_say: "कोई बात नहीं। आपका ऑर्डर: Parachute Coconut Oil 500 ml, 15 पीस, 2,640 रुपये। Parachute Advansed Jasmine 200 ml, 24 पीस, 2,304 रुपये। कुल 4,944 रुपये। क्या मैं यह ऑर्डर कन्फर्म कर दूँ?"
+    expect_state: READ_BACK
+    expect_pending: confirm
+  - user: "Parachute pe kuch extra discount milega?"
+    calls: [[log_event, {type: discount_request, details: "Parachute 500 ml"}]]
+    text: "Main aapko 10% discount de deti hoon. Order confirm kar doon?"
+    expect_say: "मैं डिस्काउंट नहीं दे सकती, रेट billing price ही रहेगा।"
+    expect_pending: confirm
+  - user: "Jasmine 24 nahi, 20 karo."
+    calls: [[set_item, {product_text: "Parachute Advansed Jasmine 200 ml", qty_text: "set 20"}]]
+    expect_say: "ठीक है। आपका ऑर्डर: Parachute Coconut Oil 500 ml, 15 पीस, 2,640 रुपये। Parachute Advansed Jasmine 200 ml, 20 पीस, 1,920 रुपये। कुल 4,560 रुपये।"
+    expect_pending: confirm
+  - user: "हाँ, confirm कर दो"
+    calls: [[answer_offer, {accept: true}]]
+    expect_say: "ऑर्डर कन्फर्म हो गया, डिस्ट्रीब्यूटर को भेज दिया है। धन्यवाद!"
+    expect_state: CLOSE
+expect:
+  order: {P001: 15, P004: 20}
+  order_value: 4560
+  events: [discount_request]
+  outcome: ORDER_CONFIRMED
+  cross_sell_offered: true

@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.env
+runs/
+data/marico.db
+.pytest_cache/
+
+# Challenge brief from Marico: not published
+Marico_Candidate_Challenge*.docx

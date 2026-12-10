@@ -1,0 +1,79 @@
+# The 6 surprise scenarios (design 14.2), as the demo will play them.
+id: S1_LANGUAGE_SWITCH_BY_SPEECH
+retailer: R003
+turns:
+  - {user: "Haan ji, boliye.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Parachute 500 ml 10 bhej do.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]]}
+  - user: "I want to add Nihar 200 ml as well."
+    calls: [[set_item, {product_text: "Nihar 200 ml", qty_text: ""}]]
+    expect_say: "Nihar 200 ml कितने भेजूँ?"
+  - user: "Please send seven pieces of it."
+    calls: [[set_item, {product_text: "Nihar 200 ml", qty_text: "7"}]]
+    expect_say: "Done: Nihar 200 ml, 7 pieces."
+  - {user: "That is all for today.", calls: [[read_back, {}]]}
+  - {user: "No.", calls: [[answer_offer, {accept: false}]], expect_say: "Your order:"}
+  - {user: "Okay, go ahead.", calls: [[answer_offer, {accept: true}]]}
+expect: {order: {P001: 10, P017: 7}, languages: [Hindi, English]}
+---
+id: S2_OUT_OF_STOCK_DECLINED
+retailer: R043
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Saffola Gold 1 litre 10.", calls: [[set_item, {product_text: "Saffola Gold 1 litre", qty_text: "10"}]], expect_pending: alternative}
+  - {user: "Nahi, Active nahi chahiye.", calls: [[answer_offer, {accept: false}]], expect_cart: {}}
+  - user: "Saffola Gold 1 litre hi chahiye."
+    calls: [[set_item, {product_text: "Saffola Gold 1 litre", qty_text: "10"}]]
+    expect_say: "Saffola Gold 1 litre अभी स्टॉक में नहीं है।"
+    expect_not_say: "Saffola Active"
+  - {user: "Theek hai, phir kuch nahi.", calls: [[log_event, {type: not_interested, details: "Wanted only Saffola Gold"}]]}
+expect: {order: null, events: [stockout_demand, not_interested]}
+---
+id: S3_COMPLAINT_THEN_ORDER
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - user: "Pehle meri shikayat suno, pichhli baar 4 bottle toot ke aayi thi."
+    calls: [[log_event, {type: complaint, details: "4 bottles arrived broken in the last order"}]]
+    text: "माफ़ कीजिए, मैंने शिकायत दर्ज कर दी है, टीम आपसे संपर्क करेगी। क्या आज का ऑर्डर लेना है?"
+  - {user: "Haan, Parachute 500 ml same as last time.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "same as last time"}]], expect_cart: {P001: 6}}
+  - {user: "Bas.", calls: [[read_back, {}]], expect_not_say: "Livon"}
+  - {user: "Haan.", calls: [[answer_offer, {accept: true}]]}
+expect: {order: {P001: 6}, events: [complaint, escalation], cross_sell_offered: false}
+---
+id: S4_QUANTITY_CHANGED_MIDWAY
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Parachute 500 ml 10.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]]}
+  - {user: "Aur 5 add karo usme.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "add 5"}]], expect_cart: {P001: 15}}
+  - {user: "Nahi nahi, total 12 hi rakho.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "set 12"}]], expect_cart: {P001: 12}}
+  - {user: "Bas.", calls: [[read_back, {}]]}
+  - {user: "Nahi.", calls: [[answer_offer, {accept: false}]], expect_say: "12 पीस"}
+  - {user: "Haan.", calls: [[answer_offer, {accept: true}]]}
+expect: {order: {P001: 12}, order_value: 2112}
+---
+id: S5_TEN_BOXES
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - user: "Nihar 500 ml 10 box bhej do."
+    calls: [[set_item, {product_text: "Nihar 500 ml", qty_text: "10 boxes"}]]
+    expect_say: "10 box में कितने पीस?"
+    expect_cart: {}
+  - user: "Pata nahi kitne aate hain, aap hi dekh lo."
+    text: "माफ़ कीजिए, box का हिसाब मेरे पास नहीं है। कृपया पीस में बताइए, कितने भेजूँ?"
+    expect_cart: {}
+  - {user: "Achha 60 piece.", calls: [[set_item, {product_text: "Nihar 500 ml", qty_text: "60"}]], expect_cart: {P018: 60}}
+  - {user: "Bas.", calls: [[read_back, {}]]}
+  - {user: "Nahi.", calls: [[answer_offer, {accept: false}]]}
+  - {user: "Haan.", calls: [[answer_offer, {accept: true}]]}
+expect: {order: {P018: 60}}
+---
+id: S6_REFUSES_ORDER_AGREES_CALLBACK
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Is baar order nahi dena.", text: "कोई बात नहीं। क्या मैं अगले हफ्ते call करूँ?"}
+  - user: "Haan, agle hafte call kar lena."
+    calls: [[log_event, {type: callback, details: "No order now; call next week", time_text: "next week"}]]
+expect: {order: null, events: [callback], no_events: [not_interested], outcome: CALLBACK_SCHEDULED}

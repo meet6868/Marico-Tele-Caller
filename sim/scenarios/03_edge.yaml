@@ -1,0 +1,404 @@
+# Edge cases (design 14.3) and the design-16 turn-handling tests.
+id: E1_DNC_NOT_DIALLED
+retailer: R001
+turns: []
+expect: {order: null, outcome: NOT_DIALLED}
+---
+id: E5_STOCK_CHANGES_BEFORE_CONFIRM
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Parachute 500 ml 15.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "15"}]]}
+  - {user: "Nahi, bas.", calls: [[answer_offer, {accept: false}], [read_back, {}]]}
+  - {user: "Nahi.", calls: [[answer_offer, {accept: false}]]}
+  - user: "Haan confirm."
+    stock_change: {D001/P001: 10}
+    calls: [[answer_offer, {accept: true}]]
+    expect_say: "Parachute 500 ml का स्टॉक अभी 10 ही है, तो 10 कर दिया। आपका ऑर्डर: Parachute Coconut Oil 500 ml, 10 पीस"
+    expect_pending: confirm
+  - {user: "Haan theek hai.", calls: [[answer_offer, {accept: true}]]}
+expect: {order: {P001: 10}}
+---
+id: E6_BARE_NUMBER_ON_EXISTING_LINE
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Parachute 500 ml 10.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]]}
+  - {user: "Parachute 500 ml 5.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "5"}]], expect_say: "5 और, या कुल 5?", expect_cart: {P001: 10}}
+  - {user: "5 aur.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "add 5"}]], expect_say: "अब 15 पीस", expect_cart: {P001: 15}}
+expect: {order: null, draft: true}
+---
+id: E7_LITRES
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Saffola Gold 5 litre wala, 10 litre.", calls: [[set_item, {product_text: "Saffola Gold 5 litre", qty_text: "10 litre"}]], expect_cart: {P007: 2}}
+  - {user: "Aur 7 litre Gold 5 litre wala.", calls: [[set_item, {product_text: "Saffola Gold 5 litre", qty_text: "set 7 litre"}]], expect_say: "एक पैक 5 litre का है", expect_cart: {P007: 2}}
+  - {user: "Saffola Gold 1 litre, 10 litre.", calls: [[set_item, {product_text: "Saffola Gold 1 litre", qty_text: "10 litre"}]], expect_cart: {P007: 2, P006: 10}}
+expect: {order: null}
+---
+id: E8_NOT_IN_CATALOGUE
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Dabur honey 5 bhejo.", calls: [[set_item, {product_text: "Dabur honey", qty_text: "5"}]], expect_say: "यह अभी मेरी लिस्ट में नहीं है।", expect_cart: {}}
+expect: {order: null, events: [product_request]}
+---
+id: E9_SILENCE
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {event: idle}
+  - {event: idle}
+expect: {order: null, outcome: NO_RESPONSE}
+---
+id: E11_CALL_DROPS_MID_ORDER
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Parachute 500 ml 10.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]]}
+  - {event: hangup}
+expect: {order: null, draft: true, events: [callback], outcome: DROPPED}
+---
+id: E12_LLM_FAILURE
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Parachute 500 ml 10.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]]}
+  - {user: "Aur Nihar bhi...", llm_error: true, expect_say: "तकनीकी दिक्कत"}
+expect: {order: null, draft: true, events: [callback], outcome: CALLBACK_SCHEDULED}
+---
+id: T_TWO_ITEMS_ONE_TURN
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - user: "Parachute 500 ml 10 aur Jasmine 24."
+    calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}], [set_item, {product_text: "Parachute Advansed Jasmine 200 ml", qty_text: "24"}]]
+    expect_say: "हो गया: Parachute 500 ml, 10 पीस। हो गया: Parachute Advansed Jasmine 200 ml, 24 पीस। Nihar 500 ml के 5 और Nihar 200 ml के 7 भी भेज दूँ?"
+    expect_pending: pitch
+  - {user: "Haan.", calls: [[answer_offer, {accept: true}]], expect_cart: {P001: 10, P004: 24, P018: 5, P017: 7}}
+expect: {order: null}
+---
+id: T_QUESTION_BETWEEN_OFFER_AND_YES
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Parachute 500 ml 10.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]], expect_pending: pitch}
+  - {user: "Nihar ka rate kya hai?", text: "Nihar 500 ml 148 रुपये और Nihar 200 ml 76 रुपये का है।", expect_pending: pitch}
+  - {user: "Theek hai, bhej do.", calls: [[answer_offer, {accept: true}]], expect_cart: {P001: 10, P018: 5, P017: 7}}
+expect: {order: null}
+---
+id: T_LLM_QUESTION_CLEARS_OFFER
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Parachute 500 ml 10.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]]}
+  - {user: "Nihar ka rate kya hai?", text: "Nihar 500 ml 148 रुपये का है। और कुछ?", expect_pending: null}
+  - user: "Haan."
+    calls: [[answer_offer, {accept: true}]]
+    text: "जी, बताइए क्या भेजूँ?"
+    expect_cart: {P001: 10}
+expect: {order: null}
+---
+id: T_ITEM_OFFER_EXPIRES
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Parachute 500 ml 10.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]]}
+  - {user: "Nihar ka rate?", text: "Nihar 500 ml 148 रुपये का है।", expect_pending: pitch}
+  - {user: "Aur 200 ml ka?", text: "Nihar 200 ml 76 रुपये का है।", expect_pending: pitch}
+  - {user: "Hmm, theek hai.", calls: [[answer_offer, {accept: true}]], text: "जी, कौन सा भेजूँ?", expect_cart: {P001: 10}}
+expect: {order: null}
+---
+id: T_GUARD_PRICE
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Livon serum ka rate?", text: "Livon Serum 50 ml 79 रुपये का है।", expect_say: "रेट मैं अभी कन्फर्म करके बताती हूँ।"}
+  - {user: "Aur 5 baje free honge?", text: "जी, 5 बजे free होंगे तो call कर लूँगी, 6 पीस offer करती हूँ।", expect_say: "free होंगे"}
+expect: {order: null}
+---
+id: T_READBACK_STOCK_LIMIT_DECLINED
+retailer: R043
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Parachute 1 litre 5.", calls: [[set_item, {product_text: "Parachute 1 litre", qty_text: "5"}]]}
+  - {user: "Bas.", calls: [[read_back, {}]], expect_state: READ_BACK, expect_pending: confirm}
+  - {user: "Parachute 1 litre 40 kar do.", calls: [[set_item, {product_text: "Parachute 1 litre", qty_text: "set 40"}]], expect_pending: stock_limit}
+  - {user: "Nahi.", calls: [[answer_offer, {accept: false}]], expect_say: "ठीक है। ऑर्डर कन्फर्म कर दूँ?", expect_pending: confirm}
+  - {user: "Haan.", calls: [[answer_offer, {accept: true}]]}
+expect: {order: {P003: 5}}
+---
+id: T_READBACK_INTERRUPTED
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Parachute 500 ml 10.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]]}
+  - {user: "Nahi, bas.", calls: [[answer_offer, {accept: false}], [read_back, {}]]}
+  - {user: "Nahi.", calls: [[answer_offer, {accept: false}]], interrupted: true}
+  - {user: "Haan haan confirm.", calls: [[answer_offer, {accept: true}]], expect_say: "आपका ऑर्डर:", expect_state: READ_BACK}
+  - {user: "Haan.", calls: [[answer_offer, {accept: true}]], expect_state: CLOSE}
+expect: {order: {P001: 10}}
+---
+id: T_SPLIT_TURN_GATE
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Parachute 500 ml 10.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]]}
+  - {user: "Nahi, bas.", calls: [[answer_offer, {accept: false}], [read_back, {}]]}
+  - {user: "Nahi.", calls: [[answer_offer, {accept: false}]]}
+  - user: "haan theek hai confirm"
+    finals: ["nahi ruko", "haan theek hai confirm"]
+    calls: [[answer_offer, {accept: true}]]
+    expect_say: "क्या मैं ऑर्डर कन्फर्म कर दूँ, हाँ या ना?"
+    expect_pending: confirm
+  - {user: "Haan bas, aur kuch nahi.", calls: [[answer_offer, {accept: true}]], expect_state: CLOSE}
+expect: {order: {P001: 10}}
+---
+id: T_HAVE_50_NOT_NEEDED
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - user: "Abhi 50 pade hain."
+    calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "have 50"}]]
+    expect_say: "फिर अभी ज़रूरत नहीं लगती। Nihar 500 ml के 5 और Nihar 200 ml के 7 भी भेज दूँ?"
+    expect_cart: {}
+expect: {order: null}
+---
+id: T_HAVE_UNKNOWN
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Pata nahi, dekha nahi.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "have unknown"}]], expect_say: "कोई बात नहीं, अंदाज़े से 8 भेज दूँ?"}
+  - {user: "Nahi.", calls: [[answer_offer, {accept: false}]], expect_say: "ठीक है। Nihar 500 ml के 5 और Nihar 200 ml के 7 भी भेज दूँ?"}
+expect: {order: null}
+---
+id: T_NO_PROBLEM_CONFIRM
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Parachute 500 ml 10.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]]}
+  - {user: "Nahi, bas.", calls: [[answer_offer, {accept: false}], [read_back, {}]]}
+  - {user: "Nahi.", calls: [[answer_offer, {accept: false}]]}
+  - {user: "No problem, confirm karo.", calls: [[answer_offer, {accept: true}]], expect_state: CLOSE}
+expect: {order: {P001: 10}}
+---
+id: T_STAFF_NOT_AUTHORISED
+retailer: R003
+turns:
+  - user: "Main yahan kaam karta hoon, malik bahar gaye hain."
+    calls: [[verify_identity, {confirmed_shop: true, role: staff_not_authorised}]]
+    text: "कोई बात नहीं। मालिक कब मिलेंगे? मैं तब call कर लूँगी।"
+    expect_state: VERIFY
+  - user: "Shaam 6 baje."
+    calls: [[log_event, {type: callback, details: "Owner away; call at 6 PM", time_text: "6 PM"}]]
+expect: {order: null, outcome: CALLBACK_SCHEDULED, no_private_data: true}
+---
+id: T_VERIFY_PLAIN_YES_BY_CODE
+# "Haan ji, boliye" to "is this <shop>?" is verified by code: the scripted LLM has no calls for this turn.
+retailer: R003
+turns:
+  - {user: "Haan ji, boliye.", expect_say: "धन्यवाद! Parachute 500 ml कितने बचे हैं?", expect_state: ORDER}
+  - {user: "Parachute 500 ml 10.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]], expect_cart: {P001: 10}}
+expect: {order: null}
+---
+id: T_NAHI_BAS_GOES_TO_READ_BACK
+# The LLM only declines the item offer; "bas" in the retailer's words makes code go on to the read-back step.
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Parachute 500 ml 10.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]], expect_pending: pitch}
+  - {user: "Nahi, bas itna hi.", calls: [[answer_offer, {accept: false}]], expect_say: "Livon Serum 50 ml भी रखिए", expect_pending: cross_sell}
+  - {user: "Nahi.", calls: [[answer_offer, {accept: false}]], expect_say: "क्या मैं यह ऑर्डर कन्फर्म कर दूँ?", expect_pending: confirm}
+  - {user: "Haan.", calls: [[answer_offer, {accept: true}]], expect_state: CLOSE}
+expect: {order: {P001: 10}}
+---
+id: T_CROSS_SELL_ACCEPTED_BY_SET_ITEM
+# "Haan, 6 bhej do" to the cross-sell, sent as set_item: it still counts as accepting and reads back.
+retailer: R003
+turns:
+  - {user: "Haan ji.", calls: [[verify_identity, {confirmed_shop: true, role: owner}]]}
+  - {user: "Parachute 500 ml 10.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]]}
+  - {user: "Bas.", calls: [[read_back, {qty_text: "stray argument is ignored"}]], expect_pending: cross_sell}
+  - user: "Haan, 6 bhej do."
+    calls: [[set_item, {product_text: "Livon Serum 50 ml", qty_text: "6"}]]
+    expect_say: "हो गया: Livon Serum 50 ml, 6 पीस। आपका ऑर्डर:"
+    expect_pending: confirm
+  - {user: "Haan.", calls: [[answer_offer, {accept: true}]], expect_state: CLOSE}
+expect: {order: {P001: 10, P013: 6}, cross_sell_offered: true}
+---
+id: T_OTHER_BRAND_NOT_SUBSTITUTED
+# The LLM rewrites "Dabur honey" as a Marico product; code sees the other brand in the retailer's words.
+retailer: R003
+turns:
+  - {user: "Haan ji."}
+  - user: "Dabur honey 5 bhejo."
+    calls: [[set_item, {product_text: "Saffola Honey 500 g", qty_text: "5"}]]
+    expect_say: "यह अभी मेरी लिस्ट में नहीं है।"
+    expect_cart: {}
+expect: {order: null, events: [product_request]}
+---
+id: T_LLM_CONFIRM_CLAIM_REPLACED
+scripted_only: true
+# LLM text claiming the order is confirmed is never spoken: code re-asks the confirm question.
+retailer: R003
+turns:
+  - {user: "Haan ji."}
+  - {user: "Parachute 500 ml 10.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]]}
+  - {user: "Nahi, bas itna hi.", calls: [[answer_offer, {accept: false}]], expect_pending: cross_sell}
+  - {user: "Nahi.", expect_pending: confirm}
+  - {user: "Theek hai, order kar do.", text: "आपका ऑर्डर कन्फर्म हो गया है।", expect_say: "ऑर्डर कन्फर्म कर दूँ?", expect_state: READ_BACK, expect_not_say: "कन्फर्म हो गया"}
+  - {user: "Haan.", expect_state: CLOSE}
+expect: {order: {P001: 10}}
+---
+id: T_LLM_ACTION_CLAIM_REPLACED
+scripted_only: true
+# The LLM says "10 kar diya" without calling set_item: code asks the retailer to repeat instead.
+retailer: R003
+turns:
+  - {user: "Haan ji."}
+  - {user: "Parachute 500 ml 6.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "6"}]]}
+  - {user: "Achha 10 bhej do.", text: "ठीक है, Parachute 500 ml 10 पीस कर दिया।", expect_say: "ठीक से सुनाई नहीं दिया", expect_cart: {P001: 6}}
+  - {user: "Parachute 500 ml 10 bhej do.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "set 10"}]], expect_cart: {P001: 10}}
+expect: {order: null}
+---
+id: T_BARE_NUMBER_WITH_KAR_DO
+# The LLM sends a bare "15", but the retailer said "15 kar do": a new total, no "15 more or total 15?" question.
+retailer: R003
+turns:
+  - {user: "Haan ji."}
+  - {user: "Parachute 500 ml 6.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "6"}]]}
+  - {user: "Parachute 500 wala 15 kar do.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "15"}]], expect_say: "हो गया: Parachute 500 ml, अब 15 पीस।", expect_cart: {P001: 15}}
+expect: {order: null}
+---
+id: T_PLAIN_NO_ANSWERS_LAST_QUESTION_ONLY
+# After the read-back, code asked "40 more or total 40?" (no offer). A plain "nahi" must not answer the confirm offer.
+scripted_only: true
+retailer: R003
+turns:
+  - {user: "Haan ji."}
+  - {user: "Parachute 500 ml 10.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]]}
+  - {user: "Nahi, bas itna hi.", calls: [[answer_offer, {accept: false}]], expect_pending: cross_sell}
+  - {user: "Nahi.", expect_pending: confirm}
+  - {user: "Parachute 500 ml 12.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "12"}]], expect_say: "12 और, या कुल 12?"}
+  - {user: "Nahi.", text: "ठीक है, Parachute 500 ml कितने रखूँ?", expect_say: "कितने रखूँ?", expect_cart: {P001: 10}}
+expect: {order: null}
+---
+id: T_KHATAM_IS_SHELF_STOCK
+# The LLM sends "set 6" (the last order, from code's question) for "khatam ho raha hai": code treats it as have 0.
+retailer: R003
+turns:
+  - {user: "Haan ji."}
+  - user: "Parachute 500 ml khatam ho raha hai."
+    calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "set 6"}]]
+    expect_say: "ठीक है, तो 8 भेज दूँ?"
+    expect_cart: {}
+expect: {order: null}
+---
+id: T_INVENTED_QUANTITY_IS_ASKED
+# The retailer said no number; the LLM sent "set 12" anyway. Code asks instead of writing a guessed line.
+scripted_only: true
+retailer: R003
+turns:
+  - {user: "Haan ji."}
+  - {user: "Parachute 500 ml 10.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]]}
+  - user: "Aur Nihar bhi bhejna."
+    calls: [[set_item, {product_text: "Nihar 500 ml", qty_text: "set 12"}]]
+    expect_say: "कितने"
+    expect_cart: {P001: 10}
+expect: {order: null}
+---
+id: T_NAHI_BAS_AFTER_LLM_QUESTION
+# An LLM question cleared the item offer; "Nihar nahi chahiye, bas" still goes on to the read-back step.
+scripted_only: true
+retailer: R003
+turns:
+  - {user: "Haan ji."}
+  - {user: "Parachute 500 ml 10.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]], expect_pending: pitch}
+  - {user: "Nihar ka rate?", text: "Nihar 500 ml 148 रुपये का है। भेज दूँ?", expect_pending: null}
+  - {user: "Nihar nahi chahiye, bas.", calls: [[answer_offer, {accept: false}]], expect_pending: cross_sell}
+expect: {order: null}
+---
+id: T_BOX_COUNT_IS_NOT_PIECES
+# "10 box" and the retailer doesn't know the box size: the LLM sends "10", which would be 10 pieces. Code asks.
+scripted_only: true
+retailer: R003
+turns:
+  - {user: "Haan ji."}
+  - {user: "Nihar 500 ml 10 box bhej do.", calls: [[set_item, {product_text: "Nihar 500 ml", qty_text: "10 box"}]], expect_say: "10 box में कितने पीस?"}
+  - user: "Pata nahi kitne aate hain."
+    calls: [[set_item, {product_text: "Nihar 500 ml", qty_text: "10"}]]
+    expect_say: "कितने"
+    expect_cart: {}
+  - {user: "Achha 60 piece.", calls: [[set_item, {product_text: "Nihar 500 ml", qty_text: "60"}]], expect_cart: {P018: 60}}
+expect: {order: null}
+---
+id: T_OTHER_BRAND_IN_DEVANAGARI
+# STT may write brand names in Devanagari; "डाबर हनी" must not become Saffola Honey either.
+scripted_only: true
+retailer: R003
+turns:
+  - {user: "हाँ जी।"}
+  - user: "डाबर हनी 5 भेजो।"
+    calls: [[set_item, {product_text: "Saffola Honey 500 g", qty_text: "5"}]]
+    expect_say: "यह अभी मेरी लिस्ट में नहीं है।"
+    expect_cart: {}
+expect: {order: null, events: [product_request]}
+---
+id: T_USME_MEANS_LAST_LINE
+# "Aur 5 add karo usme" right after a Nihar offer: "usme" is the Parachute line the retailer just ordered.
+scripted_only: true
+retailer: R003
+turns:
+  - {user: "Haan ji."}
+  - {user: "Parachute 500 ml 10.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]], expect_pending: pitch}
+  - {user: "Aur 5 add karo usme.", calls: [[set_item, {product_text: "Nihar 500 ml", qty_text: "add 5"}]], expect_cart: {P001: 15}}
+expect: {order: null}
+---
+id: T_HUMAN_REQUEST_IS_ESCALATION
+# The LLM logs a callback, but the retailer asked for a person: code records an escalation.
+scripted_only: true
+retailer: R003
+turns:
+  - {user: "Haan ji."}
+  - user: "Mujhe kisi insaan se baat karni hai, sales wale se."
+    calls: [[log_event, {type: callback, details: "wants sales person", time_text: "later"}]]
+    expect_state: CLOSE
+expect: {order: null, events: [escalation], no_events: [callback], outcome: ESCALATED}
+---
+id: T_REMOVE_OFFERED_ITEM_IS_A_DECLINE
+# The LLM "removes" the offered Nihar packs (never in the cart). That is a decline; with "bas" it goes to the read-back.
+scripted_only: true
+retailer: R003
+turns:
+  - {user: "Haan ji."}
+  - {user: "Parachute 500 ml 10.", calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "10"}]], expect_pending: pitch}
+  - user: "Theek hai. Nihar nahi chahiye, bas."
+    calls: [[remove_item, {product_text: "Nihar 500 ml"}], [remove_item, {product_text: "Nihar 200 ml"}]]
+    expect_not_say: "ऑर्डर में नहीं है"
+    expect_pending: cross_sell
+expect: {order: null}
+---
+id: T_ALL_LEFT_MEANS_NO_NEED
+# From a real voice call: "सभी बचे हुए हैं, नहीं बिके हैं" answers the stock question. Nothing sold, so no reorder;
+# code moves on to the next pitch instead of the LLM improvising.
+retailer: R003
+turns:
+  - {user: "हाँ, मेरे से हो रही है।", calls: [[verify_identity, {confirmed_shop: true, role: "owner"}]]}
+  - user: "सभी बचे हुए हैं, नहीं बिके हैं।"
+    calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "have plenty"}]]
+    expect_say: "ज़रूरत नहीं"
+    expect_cart: {}
+expect: {order: null}
+---
+id: T_ALL_LEFT_WITH_INVENTED_SET
+# The LLM sends "set 6" (the last order) for "sab bache hain": code treats it as unsold stock, not an order.
+scripted_only: true
+retailer: R003
+turns:
+  - {user: "Haan ji."}
+  - user: "Sab bache hain, kuch nahi bika."
+    calls: [[set_item, {product_text: "Parachute 500 ml", qty_text: "set 6"}]]
+    expect_say: "ज़रूरत नहीं"
+    expect_cart: {}
+expect: {order: null}
