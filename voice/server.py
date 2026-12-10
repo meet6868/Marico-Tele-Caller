@@ -6,14 +6,12 @@ The page shows the live transcript, state and cart by polling /api/state. Synthe
 from __future__ import annotations
 
 import asyncio
-import base64
 import os
-import secrets
 from pathlib import Path
 
 import uvicorn
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse
 from loguru import logger
 from pipecat.pipeline.runner import PipelineRunner
 from pipecat.transports.base_transport import TransportParams
@@ -49,22 +47,6 @@ def create_app(llm_option: str) -> FastAPI:
     writer, stock = Writer(), StockBook(data)
     ice = ice_servers()
     handler = SmallWebRTCRequestHandler(ice_servers=[IceServer(**i) for i in ice])
-    password = os.getenv("DEMO_PASSWORD")
-
-    @app.middleware("http")
-    async def basic_auth(request: Request, call_next):
-        """A public URL spends the Sarvam key, so DEMO_PASSWORD (any user name) guards every page but /healthz."""
-        if not password or request.url.path == "/healthz":
-            return await call_next(request)
-        auth = request.headers.get("authorization", "")
-        if auth.startswith("Basic "):
-            try:
-                given = base64.b64decode(auth[6:]).decode().split(":", 1)[-1]
-            except ValueError:
-                given = ""
-            if secrets.compare_digest(given.encode(), password.encode()):
-                return await call_next(request)
-        return Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="Marico demo"'})
 
     @app.get("/healthz")
     async def healthz():

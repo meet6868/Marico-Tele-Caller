@@ -13,8 +13,6 @@ services:
         value: "3.14.4"
       - key: SARVAM_API_KEY
         sync: false
-      - key: DEMO_PASSWORD
-        sync: false
       - key: TURN_URLS
         sync: false
       - key: TURN_USERNAME

@@ -70,11 +70,11 @@ the order record. Built on Pipecat 1.18.0 (installs on Python 3.14).
 | Variable | What |
 |---|---|
 | `SARVAM_API_KEY` | Sarvam key for speech and the LLM |
-| `DEMO_PASSWORD` | Password for the page (the browser asks; any user name). The public URL spends your Sarvam credits |
 | `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL` | A TURN relay, e.g. a free Metered.ca account. Render accepts no inbound UDP, so WebRTC audio needs the relay. Use comma-separated URLs that include a TCP/TLS one on port 443 |
 
-The page is served over HTTPS, which browsers need for the microphone. Locally nothing changes: without these
-variables there is no password and no TURN.
+The page is served over HTTPS, which browsers need for the microphone. Locally nothing changes: without the TURN
+variables the browser connects directly. Anyone with the link can start a call, which uses Sarvam credits, so share
+it only with the reviewers and suspend the service afterwards.
 
 ## Where the build differs from the design (v6)
 
