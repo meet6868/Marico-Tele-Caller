@@ -1,0 +1,23 @@
+# Render blueprint for the browser voice demo. Secrets are set in the Render dashboard, never here.
+services:
+  - type: web
+    name: marico-voice-agent
+    runtime: python
+    region: singapore          # closest Render region to India and Sarvam
+    plan: starter              # free plan sleeps and has too little CPU for live audio
+    buildCommand: pip install -r requirements.txt
+    startCommand: python app.py voice --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.14.4"
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: DEMO_PASSWORD
+        sync: false
+      - key: TURN_URLS
+        sync: false
+      - key: TURN_USERNAME
+        sync: false
+      - key: TURN_CREDENTIAL
+        sync: false

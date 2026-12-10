@@ -1,12 +1,12 @@
 # Core (text mode, tests, bake-off)
-pandas>=2.2
-openpyxl>=3.1
-pyyaml>=6
-openai>=1.50
-python-dotenv>=1.0
+pandas==3.1.2
+openpyxl==3.1.5
+pyyaml==6.0.4
+openai==3.66.0
+python-dotenv==1.2.4
 pytest>=8
-# Voice demo (design 4): pin to the exact version installed
-pipecat-ai[sarvam,webrtc]>=1.14
-fastapi
-uvicorn
-sarvamai
+# Voice demo: pinned to the versions tested locally (Pipecat 1.18 needs Silero VAD)
+pipecat-ai[sarvam,webrtc,silero]==1.18.0
+fastapi==0.165.2
+uvicorn==0.56.0
+sarvamai==0.1.28

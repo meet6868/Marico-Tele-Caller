@@ -62,6 +62,20 @@ the order record. Built on Pipecat 1.18.0 (installs on Python 3.14).
   rejected with the list of valid ones.
 - `TTS_VOICE_V3` does the same for bulbul:v3 (Malayalam, Odia), e.g. `priya`.
 
+### Live on Render
+
+`render.yaml` deploys the voice demo as one web service (Singapore region, Starter plan). In the Render dashboard pick
+**New → Blueprint**, connect this repo, then fill in the secrets it asks for:
+
+| Variable | What |
+|---|---|
+| `SARVAM_API_KEY` | Sarvam key for speech and the LLM |
+| `DEMO_PASSWORD` | Password for the page (the browser asks; any user name). The public URL spends your Sarvam credits |
+| `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL` | A TURN relay, e.g. a free Metered.ca account. Render accepts no inbound UDP, so WebRTC audio needs the relay. Use comma-separated URLs that include a TCP/TLS one on port 443 |
+
+The page is served over HTTPS, which browsers need for the microphone. Locally nothing changes: without these
+variables there is no password and no TURN.
+
 ## Where the build differs from the design (v6)
 
 1. **Pipecat runs audio and turn-taking only.** Instead of Pipecat's LLM service + function calling, an

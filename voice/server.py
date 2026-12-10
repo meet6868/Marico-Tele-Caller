@@ -6,15 +6,19 @@ The page shows the live transcript, state and cart by polling /api/state. Synthe
 from __future__ import annotations
 
 import asyncio
+import base64
+import os
+import secrets
 from pathlib import Path
 
 import uvicorn
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from loguru import logger
 from pipecat.pipeline.runner import PipelineRunner
 from pipecat.transports.base_transport import TransportParams
 from pipecat.transports.smallwebrtc.request_handler import SmallWebRTCRequest, SmallWebRTCRequestHandler
+from pipecat.transports.smallwebrtc.connection import IceServer
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 
 import config
@@ -28,11 +32,47 @@ from voice.pipeline import build
 STATIC = Path(__file__).parent / "static"
 
 
+def ice_servers() -> list[dict]:
+    """STUN always; TURN when TURN_URLS is set. A cloud host such as Render accepts no inbound UDP, so audio
+    must go through a TURN relay there."""
+    servers = [{"urls": ["stun:stun.l.google.com:19302"]}]
+    urls = [u.strip() for u in os.getenv("TURN_URLS", "").split(",") if u.strip()]
+    if urls:
+        servers.append({"urls": urls, "username": os.getenv("TURN_USERNAME", ""),
+                        "credential": os.getenv("TURN_CREDENTIAL", "")})
+    return servers
+
+
 def create_app(llm_option: str) -> FastAPI:
     app = FastAPI()
     data = loader.get()
     writer, stock = Writer(), StockBook(data)
-    handler = SmallWebRTCRequestHandler()
+    ice = ice_servers()
+    handler = SmallWebRTCRequestHandler(ice_servers=[IceServer(**i) for i in ice])
+    password = os.getenv("DEMO_PASSWORD")
+
+    @app.middleware("http")
+    async def basic_auth(request: Request, call_next):
+        """A public URL spends the Sarvam key, so DEMO_PASSWORD (any user name) guards every page but /healthz."""
+        if not password or request.url.path == "/healthz":
+            return await call_next(request)
+        auth = request.headers.get("authorization", "")
+        if auth.startswith("Basic "):
+            try:
+                given = base64.b64decode(auth[6:]).decode().split(":", 1)[-1]
+            except ValueError:
+                given = ""
+            if secrets.compare_digest(given.encode(), password.encode()):
+                return await call_next(request)
+        return Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="Marico demo"'})
+
+    @app.get("/healthz")
+    async def healthz():
+        return {"ok": True}
+
+    @app.get("/api/ice")
+    async def ice_config():
+        return ice
     calls: dict[str, Call] = {}
 
     def llms():
@@ -102,12 +142,11 @@ def create_app(llm_option: str) -> FastAPI:
     return app
 
 
-def serve(llm_option: str, port: int = 7860) -> None:
+def serve(llm_option: str, port: int = 7860, host: str = "127.0.0.1") -> None:
     from dotenv import load_dotenv
     load_dotenv(config.ROOT / ".env")
     make(llm_option)                                  # fail early if the key is missing
-    import os
     if not os.getenv("SARVAM_API_KEY"):
         raise SystemExit("Set SARVAM_API_KEY in .env for speech-to-text and text-to-speech")
     logger.info(f"Open http://localhost:{port}")
-    uvicorn.run(create_app(llm_option), host="127.0.0.1", port=port)
+    uvicorn.run(create_app(llm_option), host=host, port=port)

@@ -68,14 +68,15 @@ async function loadPlan() {
 
 function waitIce(pc) {
   if (pc.iceGatheringState === 'complete') return Promise.resolve();
-  return new Promise(res => { const f = () => { if (pc.iceGatheringState === 'complete') { pc.removeEventListener('icegatheringstatechange', f); res(); } }; pc.addEventListener('icegatheringstatechange', f); setTimeout(res, 2000); });
+  return new Promise(res => { const f = () => { if (pc.iceGatheringState === 'complete') { pc.removeEventListener('icegatheringstatechange', f); res(); } }; pc.addEventListener('icegatheringstatechange', f); setTimeout(res, 5000); });
 }
 
 async function start() {
   $('start').disabled = true; $('log').innerHTML = ''; $('order').textContent = '—';
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    pc = new RTCPeerConnection();
+    const iceServers = await (await fetch('/api/ice')).json();
+    pc = new RTCPeerConnection({ iceServers });
     pc.createDataChannel('chat');
     stream.getTracks().forEach(t => pc.addTrack(t, stream));
     pc.addTransceiver('video', { direction: 'recvonly' });

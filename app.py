@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import os
 import statistics
 import sys
 from datetime import time
@@ -124,7 +125,8 @@ def main(argv=None):
     spg.add_argument("llm", choices=list(config.LLM_OPTIONS))
     sv = sub.add_parser("voice")
     sv.add_argument("--llm", choices=list(config.LLM_OPTIONS), default="sarvam")
-    sv.add_argument("--port", type=int, default=7860)
+    sv.add_argument("--port", type=int, default=int(os.getenv("PORT", "7860")))
+    sv.add_argument("--host", default="127.0.0.1", help="0.0.0.0 on a cloud host such as Render")
     a = p.parse_args(argv)
     if a.cmd == "plan":
         cmd_plan(a)
@@ -138,7 +140,7 @@ def main(argv=None):
         asyncio.run(chat(a))
     elif a.cmd == "voice":
         from voice.server import serve
-        serve(a.llm, a.port)
+        serve(a.llm, a.port, a.host)
 
 
 if __name__ == "__main__":
